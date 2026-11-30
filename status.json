@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-11-30 07:46:10",
+ "built_at_taipei": "2026-11-30 08:01:14",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -130,7 +130,7 @@
   "hk6": {
    "ok": true,
    "error": null,
-   "fetched": 136,
+   "fetched": 135,
    "added": 0,
    "latest": "2026-11-28",
    "source_latest": "2026-11-28"
