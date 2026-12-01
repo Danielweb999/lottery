@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-12-01 10:31:10",
+ "built_at_taipei": "2026-12-01 10:46:19",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -17,16 +17,16 @@
   },
   "ca_f5": {
    "name": "加州天天樂",
-   "latest_date": "2026-11-30",
+   "latest_date": "2026-12-01",
    "latest_numbers": [
-    5,
     7,
-    19,
-    21,
-    33
+    9,
+    20,
+    24,
+    29
    ],
    "special": null,
-   "count": 1735
+   "count": 1736
   },
   "tw649": {
    "name": "台灣大樂透",
@@ -107,9 +107,9 @@
    "ok": true,
    "error": null,
    "fetched": 354,
-   "added": 0,
-   "latest": "2026-11-30",
-   "source_latest": "2026-11-30"
+   "added": 1,
+   "latest": "2026-12-01",
+   "source_latest": "2026-12-01"
   },
   "tw649": {
    "ok": true,
