@@ -897,6 +897,45 @@ def drop_future(rows):
     return [r for r in rows if r["draw_date"] <= today]
 
 
+def drop_runs(rows):
+    """丟掉主號是一串連號的選號型開獎。
+
+    同一批假資料不是只有未來日期那種。2026-12-15 清查時又挖出 4 筆
+    「過去日期」的：539 的 12/13（週日，539 根本不開獎）與 12/15，
+    威力彩的 12/13、12/15（威力彩只開週一、週四）。號碼分別是
+    [21,22,23,24,25]、[6,7,8,9,10]、[11,12,13,14,15,16]——
+    跟未來那批同一個來源、甚至同一組號碼，只是日期落在今天或更早，
+    所以 drop_future 擋不住。
+
+    為什麼用「連號」當判準：
+      539 從 1-39 選 5，連號只有 35 種組合，機率 1/16,450。
+      以每年 312 期算，大約 53 年才會真的出現一次。
+      而這幾天一週內就冒出 4 筆，且日期全部不符合該彩種的開獎日。
+    ⚠ 三星彩／四星彩不適用——三位數出現 [2,3,4] 的機率是 0.8%，
+      3,255 期裡本來就該有 26 筆左右（實際 29 筆），那是正常的。
+      所以這條只套用在 kind=pick 且主號 5 顆以上的彩種。
+
+    ⚠ 這是機率判準不是鐵律。真的開出連號時會被誤殺，但會記進
+      status.json 的 rejected_future，看得到就補得回來——
+      比起靜靜收下假資料把推播搞停擺，這個代價划算。
+    """
+    out = []
+    for r in rows:
+        g = GAMES.get(r["game"], {})
+        if g.get("kind") == "pick" and (g.get("n_main") or 0) >= 5:
+            try:
+                v = sorted(json.loads(r["numbers"]))
+            except Exception:
+                v = []
+            if len(v) >= 5 and all(v[i + 1] - v[i] == 1 for i in range(len(v) - 1)):
+                note = f"{r['game']} {r['draw_date']} {r['numbers']}（連號）"
+                print(f"      ⚠ 丟棄連號的可疑資料：{note}")
+                REJECTED.append(note)
+                continue
+        out.append(r)
+    return out
+
+
 def upsert(con, rows):
     """寫入開獎資料，並且防止不同來源的期別編號互相打架。
 
@@ -911,7 +950,7 @@ def upsert(con, rows):
     if not rows:
         return 0
 
-    rows = drop_future(rows)
+    rows = drop_runs(drop_future(rows))
     if not rows:
         return 0
 
