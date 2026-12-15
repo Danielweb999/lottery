@@ -857,6 +857,46 @@ def connect():
     return con
 
 
+# 被擋下來的未來日期資料，寫進 status.json 讓外面看得到。
+# 靜靜丟掉跟靜靜收下一樣糟：來源持續餵髒資料時沒有人會知道。
+REJECTED = []
+
+
+def taipei_today():
+    """一律用台北日期判斷。雲端跑在 UTC，差 8 小時，
+    台北晚上開的獎在 UTC 還算前一天，用 UTC 會把當天的獎誤判成未來。"""
+    return dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
+
+
+def drop_future(rows):
+    """丟掉開獎日期在未來的資料。
+
+    開獎結果不可能比開獎先出現，這是硬性不變量。但 pilio 的頁面上混了
+    「下期預測／明牌／加碼活動」這類區塊，日期格式跟開獎表一模一樣
+    （MM/DD YY(週) 後面接一串號碼），解析器分不出來就當成開獎收下。
+
+    ⚠ 這不是假設，2026-12-15 真的發生過，而且後果比「網頁多一列」嚴重得多：
+      539 收到一筆 12/16 的 [21,22,23,24,25]（連號，一看就不是開獎結果），
+      當成新開獎推到 Discord，還把 notified.json 寫成 2026-12-16。
+      notify.py 判斷「有沒有新開獎」是比對資料庫最新日期與那份紀錄——
+      從此真正開出的獎永遠比那個未來日期「舊」，**推播整個停擺**，
+      而且不會有任何錯誤訊息。前後累積了 16 筆，六個彩種全中，
+      只有加州沒事（它是唯一不走 pilio 的）。
+
+    擋在 upsert 是因為那是所有來源進資料庫的唯一入口，擋一次擋全部，
+    以後新增來源也自動受保護。
+    """
+    today = taipei_today()
+    future = [r for r in rows if r["draw_date"] > today]
+    if not future:
+        return rows
+    for r in future:
+        note = f"{r['game']} {r['draw_date']} {r['numbers']}"
+        print(f"      ⚠ 丟棄未來日期的資料：{note}")
+        REJECTED.append(note)
+    return [r for r in rows if r["draw_date"] <= today]
+
+
 def upsert(con, rows):
     """寫入開獎資料，並且防止不同來源的期別編號互相打架。
 
@@ -868,6 +908,10 @@ def upsert(con, rows):
     這不是假設：加了樂透王備援之後，539／三星／四星各無聲無息少了一筆。
     所以這裡先檢查，發現期別會撞到別天時，就沿用當天原本的編號。
     """
+    if not rows:
+        return 0
+
+    rows = drop_future(rows)
     if not rows:
         return 0
 
@@ -988,6 +1032,10 @@ def build_html(con, force=False):
                     for gid, v in payload.items()}}
     if FETCH_REPORT:
         st["fetch"] = FETCH_REPORT
+    # 來源餵來未來日期的假開獎時，要從外面看得到。只留最近 20 筆，
+    # 這個檔案是拿來一眼看狀態的，不是記錄檔。
+    if REJECTED:
+        st["rejected_future"] = REJECTED[-20:]
     sp = os.path.join(os.path.dirname(HTML) or ".", "status.json")
     with open(sp, "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False, indent=1)
