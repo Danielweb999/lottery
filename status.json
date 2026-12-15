@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-12-15 14:01:21",
+ "built_at_taipei": "2026-12-15 14:16:05",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -13,7 +13,7 @@
     11
    ],
    "special": null,
-   "count": 3259
+   "count": 3260
   },
   "ca_f5": {
    "name": "加州天天樂",
@@ -44,17 +44,17 @@
   },
   "tw638": {
    "name": "台灣威力彩",
-   "latest_date": "2026-12-27",
+   "latest_date": "2026-12-30",
    "latest_numbers": [
-    12,
-    13,
-    14,
-    15,
-    16,
-    31
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
    ],
    "special": null,
-   "count": 1084
+   "count": 1085
   },
   "hk6": {
    "name": "香港六合彩",
@@ -123,17 +123,17 @@
    "ok": true,
    "error": null,
    "fetched": 142,
-   "added": 0,
-   "latest": "2026-12-27",
-   "source_latest": "2026-12-27"
+   "added": 1,
+   "latest": "2026-12-30",
+   "source_latest": "2026-12-30"
   },
   "hk6": {
    "ok": true,
    "error": null,
-   "fetched": 143,
+   "fetched": 126,
    "added": 0,
    "latest": "2027-01-06",
-   "source_latest": "2027-01-06"
+   "source_latest": "2026-12-12"
   },
   "tw3d": {
    "ok": true,
