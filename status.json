@@ -1,19 +1,19 @@
 {
- "built_at_taipei": "2026-12-15 13:16:13",
+ "built_at_taipei": "2026-12-15 13:31:10",
  "built_by": "雲端",
  "games": {
   "tw539": {
    "name": "台灣今彩539",
-   "latest_date": "2026-12-14",
+   "latest_date": "2026-12-16",
    "latest_numbers": [
-    2,
-    5,
-    10,
-    25,
-    39
+    21,
+    22,
+    23,
+    24,
+    25
    ],
    "special": null,
-   "count": 3255
+   "count": 3258
   },
   "ca_f5": {
    "name": "加州天天樂",
@@ -99,9 +99,9 @@
    "ok": true,
    "error": null,
    "fetched": 333,
-   "added": 0,
-   "latest": "2026-12-14",
-   "source_latest": "2026-12-14"
+   "added": 3,
+   "latest": "2026-12-16",
+   "source_latest": "2026-12-16"
   },
   "ca_f5": {
    "ok": true,
