@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-12-19 21:31:05",
+ "built_at_taipei": "2026-12-19 21:46:01",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -58,17 +58,17 @@
   },
   "hk6": {
    "name": "香港六合彩",
-   "latest_date": "2026-12-17",
+   "latest_date": "2026-12-19",
    "latest_numbers": [
-    9,
-    35,
-    37,
-    42,
-    44,
-    46
+    4,
+    18,
+    19,
+    38,
+    39,
+    42
    ],
-   "special": 43,
-   "count": 1346
+   "special": 17,
+   "count": 1347
   },
   "tw3d": {
    "name": "台灣三星彩",
@@ -130,10 +130,10 @@
   "hk6": {
    "ok": true,
    "error": null,
-   "fetched": 145,
-   "added": 0,
-   "latest": "2026-12-17",
-   "source_latest": "2026-12-17"
+   "fetched": 146,
+   "added": 1,
+   "latest": "2026-12-19",
+   "source_latest": "2026-12-19"
   },
   "tw3d": {
    "ok": true,
