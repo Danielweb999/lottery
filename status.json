@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-12-24 20:46:22",
+ "built_at_taipei": "2026-12-24 21:01:23",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -44,17 +44,17 @@
   },
   "tw638": {
    "name": "台灣威力彩",
-   "latest_date": "2026-12-21",
+   "latest_date": "2026-12-24",
    "latest_numbers": [
-    9,
+    5,
+    8,
     13,
-    18,
-    20,
-    31,
-    32
+    15,
+    19,
+    24
    ],
-   "special": 6,
-   "count": 1080
+   "special": 1,
+   "count": 1081
   },
   "hk6": {
    "name": "香港六合彩",
@@ -99,7 +99,7 @@
    "ok": true,
    "error": null,
    "fetched": 333,
-   "added": 1,
+   "added": 0,
    "latest": "2026-12-24",
    "source_latest": "2026-12-24"
   },
@@ -123,9 +123,9 @@
    "ok": true,
    "error": null,
    "fetched": 142,
-   "added": 0,
-   "latest": "2026-12-21",
-   "source_latest": "2026-12-21"
+   "added": 1,
+   "latest": "2026-12-24",
+   "source_latest": "2026-12-24"
   },
   "hk6": {
    "ok": true,
@@ -139,7 +139,7 @@
    "ok": true,
    "error": null,
    "fetched": 333,
-   "added": 1,
+   "added": 0,
    "latest": "2026-12-24",
    "source_latest": "2026-12-24"
   },
@@ -147,7 +147,7 @@
    "ok": true,
    "error": null,
    "fetched": 333,
-   "added": 1,
+   "added": 0,
    "latest": "2026-12-24",
    "source_latest": "2026-12-24"
   }
