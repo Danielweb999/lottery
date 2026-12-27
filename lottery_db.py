@@ -126,7 +126,7 @@ for _g in DRAWN_GAMES:
 #   （這是六合彩特碼的通行規則，大樂透同樣是 49 顆球，比照辦理）
 # 要改規則只改這裡：lo＝小的上限、hi＝大的下限、tie／oe_tie＝算和的號碼。
 BALL_RULE = {
-    "tw539": dict(lo=19, hi=20, tie=None, oe_tie=None),
+    "tw539": dict(lo=19, hi=20, tie=39, oe_tie=39),     # 39 跟 49 一樣算和
     "tw638": dict(lo=19, hi=20, tie=None, oe_tie=None),
     "tw649": dict(lo=24, hi=25, tie=49, oe_tie=49),
     "hk6":   dict(lo=24, hi=25, tie=49, oe_tie=49),
