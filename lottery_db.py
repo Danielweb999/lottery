@@ -111,6 +111,30 @@ GAMES = {
 }
 
 
+# 有「落球序」（開出順序）可用的彩種。
+# 台彩三款來自官方 API 的 drawNumberAppear（十年都有）；
+# 六合彩只有彩世界有登，約 100 期，之後每天自己累積。
+# 馬會官方 API 有白名單擋掉非官方查詢，那是對方刻意限制，不繞過。
+DRAWN_GAMES = ("tw539", "tw649", "tw638", "hk6")
+for _g in DRAWN_GAMES:
+    GAMES[_g]["drawn"] = True
+
+# 單顆球的大小單雙（落球路子用）。總和的規則是「正中間算和」，
+# 單顆球改照各彩種的通行玩法：
+#   539（1-39）、威力彩（1-38）：對半切，不設和
+#   大樂透、六合彩（1-49）：1-24 小、25-48 大，49 不論大小單雙都算和
+#   （這是六合彩特碼的通行規則，大樂透同樣是 49 顆球，比照辦理）
+# 要改規則只改這裡：lo＝小的上限、hi＝大的下限、tie／oe_tie＝算和的號碼。
+BALL_RULE = {
+    "tw539": dict(lo=19, hi=20, tie=None, oe_tie=None),
+    "tw638": dict(lo=19, hi=20, tie=None, oe_tie=None),
+    "tw649": dict(lo=24, hi=25, tie=49, oe_tie=49),
+    "hk6":   dict(lo=24, hi=25, tie=49, oe_tie=49),
+}
+for _g, _r in BALL_RULE.items():
+    GAMES[_g]["ball"] = _r
+
+
 def sp_join(gid):
     """這個彩種的特別號要不要併進總和？
 
@@ -150,6 +174,7 @@ CREATE TABLE IF NOT EXISTS draws (
     special    INTEGER,            -- 特別號，無則 NULL
     sum_main   INTEGER NOT NULL,
     sum_all    INTEGER,            -- 含特別號；無特別號則等同 sum_main
+    drawn      TEXT,               -- 落球序：主號依開出順序的 JSON 陣列，未知則 NULL
     PRIMARY KEY (game, draw_id)
 );
 CREATE INDEX IF NOT EXISTS ix_draws ON draws(game, draw_date);
@@ -279,8 +304,15 @@ def fetch_taiwan(gid, g, years):
                 main, sp = list(nums[:g["n_main"]]), nums[g["n_main"]] if len(nums) > g["n_main"] else None
             else:
                 main, sp = list(nums[:g["n_main"]]), None
+            # drawNumberAppear 是開出順序（drawNumberSize 才是大小順序）。
+            # 大樂透／威力彩的最後一顆是特別號／第二區，落球序只取主號。
+            drawn = None
+            if g.get("drawn"):
+                ap = it.get("drawNumberAppear") or []
+                if len(ap) >= g["n_main"]:
+                    drawn = list(ap[:g["n_main"]])
             out.append(mkrow(gid, str(it.get("period")),
-                             str(it.get("lotteryDate", ""))[:10], main, sp))
+                             str(it.get("lotteryDate", ""))[:10], main, sp, drawn))
         time.sleep(0.15)
     return out
 
@@ -304,8 +336,8 @@ def strip_tags(html):
     return "\n".join(_WS.sub(" ", ln).strip() for ln in h.split("\n"))
 
 
-def _mk(gid, did, date, main, sp):
-    return mkrow(gid, did, date, sorted(main), sp)
+def _mk(gid, did, date, main, sp, drawn=None):
+    return mkrow(gid, did, date, sorted(main), sp, drawn)
 
 
 # 「(?<!\d)」用來擋掉 下期2026/07/28(二) 這種會被誤判成 26/07 28(二) 的字串
@@ -544,16 +576,47 @@ def parse_lotterywang(text, gid, n_main=5):
 # ── 彩世界開獎網 988cp：七款全有，當第三來源 ──
 # 版面：08/05(三) → 11959期 → 1923293038（每碼固定兩位黏在一起）
 # 六合彩是 6 碼 + "+" + 特別號；大樂透是 6 碼直接接特別號共 14 位。
+# 加州刻意不放：彩世界的加州期別讀不出年份，日期是當地還是台灣公布日也沒驗過，
+# 這支以前是死的（一筆都解析不到），修好之後不想讓加州多一個會差一天的來源。
 CP_PATH = {"tw539": "DayLotto", "tw649": "BigLotto", "hk6": "MARKSIX",
-           "tw3d": "3D", "tw4d": "4D", "ca_f5": "Fantasy5",
-           "tw638": "SuperLotto"}
+           "tw3d": "3D", "tw4d": "4D", "tw638": "SuperLotto"}
 _CP_DATE = re.compile(r"(?<!\d)(\d{2})/(\d{2})\s*\([日一二三四五六]\)")
 
 
+def _cp_year(pid_raw, mo, dd, today):
+    """彩世界只寫月/日，年份從期別推：台灣彩種是民國年開頭（115000069 → 2026），
+    六合彩是「2026/136」。讀不出來才退回用今天推算（往前不超過一年）。"""
+    m = re.search(r"(\d{4})/\d+", pid_raw)
+    if m:
+        return int(m.group(1))
+    d = re.sub(r"\D", "", pid_raw)
+    if len(d) >= 9:
+        y = int(d[:3]) + 1911
+        if 2000 < y < 2100:
+            return y
+    return today.year - (1 if (mo, dd) > (today.month, today.day) else 0)
+
+
 def parse_988(text, gid, g):
+    """彩世界開獎網。
+
+    版面（2026-12 實測，七款都是空白分隔）：
+        12/24(四)
+        2026/136期
+        08 24 46 27 40 26 + 39        ← 六合彩：正碼 + 特別號
+        11 36 24 09 07 02 01          ← 台灣選號彩種：特別號／第二區排最後
+        8 5 6                         ← 三星彩：單碼
+    ⚠ 選號彩種的號碼是**開出順序**，不是大小順序。拿台彩官方的
+      drawNumberAppear 逐期比對過，539／大樂透／威力彩 80 期全部一致。
+      這也是唯一公開登了六合彩落球序的地方。
+    ⚠ 舊版是每碼兩位黏在一起（1923293038），對方改版之後這支一筆都解析不到，
+      當了好幾個月的死備援都沒人發現。
+    """
     digit = g.get("kind") == "digit"
     n = g["digits"] if digit else g["n_main"]
     sp = bool(g.get("has_special"))
+    need = n + (1 if sp and not digit else 0)
+    lo, hi = (0, 9) if digit else (1, g["pool"])
     today = dt.date.today()
     marks = list(_CP_DATE.finditer(text))
     out, seen = [], set()
@@ -563,35 +626,29 @@ def parse_988(text, gid, g):
         k = seg.find("期")
         if k < 0:
             continue
-        pid = re.sub(r"\D", "", seg[:k])[-12:]
-        body = seg[k + 1:]
-        want = n if digit else n * 2 + (2 if sp else 0)
-        tok = None
-        for t in re.findall(r"[\d+]{%d,%d}" % (want, want + 1), body):
-            d = t.replace("+", "")
-            if len(d) == want:
-                tok = d
-                break
-        if not tok:
+        pid_raw = seg[:k]
+        pid = re.sub(r"\D", "", pid_raw)[-12:]
+        line = seg[k + 1:].lstrip().split("\n", 1)[0]   # 號碼在「期」之後第一行
+        toks = re.findall(r"(?<!\d)\d{1,2}(?!\d)", line)
+        if len(toks) < need:
             continue
-        if digit:
-            v = [int(c) for c in tok]
-        else:
-            v = [int(tok[j:j + 2]) for j in range(0, len(tok), 2)]
-            if not all(1 <= x <= g["pool"] for x in v):
-                continue
+        v = [int(x) for x in toks[:need]]
+        if not all(lo <= x <= hi for x in v):
+            continue
         mo, dd = int(m.group(1)), int(m.group(2))
-        y = today.year - (1 if (mo, dd) > (today.month, today.day) else 0)
-        day = f"{y}-{mo:02d}-{dd:02d}"
+        day = f"{_cp_year(pid_raw, mo, dd, today)}-{mo:02d}-{dd:02d}"
         if day in seen:
             continue
         seen.add(day)
         if digit:
             out.append(mkrow(gid, pid, day, v, None))
-        elif sp:
-            out.append(_mk(gid, pid, day, v[:-1], v[-1]))
-        else:
-            out.append(_mk(gid, pid, day, v, None))
+            continue
+        main = v[:n]
+        if len(set(main)) != n:           # 同一期主號不可能重複
+            continue
+        special = v[n] if sp else None
+        out.append(_mk(gid, pid, day, main, special,
+                       main if g.get("drawn") else None))
     return out
 
 
@@ -645,8 +702,28 @@ def fetch_lw(gid, g, years):
     return out
 
 
+def backup_only_new(rows, extra):
+    """備援來源只准補「主來源還沒有的新期別」，不准改歷史。
+
+    ⚠ 2026-12 對帳時抓到的：這裡原本算出了 more（比主來源新的那幾期），
+      卻只拿去印訊息，回傳的是整包 extra + rows。樂透王一年 287 期每 15 分鐘
+      全部寫一次，而 pilio 只有最近 46 期蓋得回來——更早的就任它改。
+      偏偏樂透王把幾期登成前一天（115 年第 1 期登在 2025-12-31、539 登在週日），
+      結果 539／三星／四星／大樂透／威力彩共 30 筆被錯位覆蓋，
+      拿台彩官方逐期對帳才查出來。其他一萬兩千多期都對。
+
+    主來源整個掛掉時沒有基準可比，只收最近 45 天（跟 pilio 的範圍差不多），
+    讓最近的開獎接得上，但不讓它碰更早的歷史。
+    """
+    newest = max((r["draw_date"] for r in rows), default=None)
+    if newest:
+        return [r for r in extra if r["draw_date"] > newest]
+    cut = (dt.date.today() - dt.timedelta(days=45)).isoformat()
+    return [r for r in extra if r["draw_date"] >= cut]
+
+
 def with_988_backup(rows, gid, g, years):
-    """彩世界開獎網當最後一道防線（七款都支援）。"""
+    """彩世界開獎網當最後一道防線。"""
     try:
         extra = fetch_988(gid, g, years)
     except Exception as e:
@@ -654,19 +731,14 @@ def with_988_backup(rows, gid, g, years):
         return rows
     if not extra:
         return rows
-    newest = max((r["draw_date"] for r in rows), default=None)
-    more = [r for r in extra if newest is None or r["draw_date"] > newest]
+    more = backup_only_new(rows, extra)
     print(f"      彩世界備援 {len(extra):,} 期"
           + (f"，其中 {len(more)} 期更新" if more else "（無更新的）"))
-    return extra + rows
+    return more + rows
 
 
 def with_lw_backup(rows, gid, g, years):
-    """把樂透王的結果併進來。
-
-    回傳時備援排在前面、主來源排在後面：寫入是 INSERT OR REPLACE，
-    後寫的會蓋前面的，這樣同一期就會以主來源的期別編號為準。
-    """
+    """把樂透王的結果併進來——只補主來源還沒有的新期別（見 backup_only_new）。"""
     try:
         extra = fetch_lw(gid, g, years)
     except Exception as e:
@@ -674,11 +746,10 @@ def with_lw_backup(rows, gid, g, years):
         return rows
     if not extra:
         return rows
-    newest = max((r["draw_date"] for r in rows), default=None)
-    more = [r for r in extra if newest is None or r["draw_date"] > newest]
+    more = backup_only_new(rows, extra)
     print(f"      樂透王備援 {len(extra):,} 期"
           + (f"，其中 {len(more)} 期比主來源新" if more else "（無更新的）"))
-    return extra + rows
+    return more + rows
 
 
 def fetch_ca_lotterywang(gid, g, years):
@@ -798,7 +869,7 @@ def fetch_ca(gid, g, years):
 FETCHERS = {"taiwan": fetch_tw, "calottery": fetch_ca, "hkjc": fetch_hk}
 
 
-def mkrow(gid, draw_id, date, main, special):
+def mkrow(gid, draw_id, date, main, special, drawn=None):
     sm = sum(main)
     # 威力彩的第二區是 1-8 的獨立號池，跟第一區不是同一個空間，
     # 加進總和沒有意義（也會把大小單雙的門檻整個算歪），所以不併。
@@ -806,7 +877,8 @@ def mkrow(gid, draw_id, date, main, special):
     sa = (sm + special if (special is not None and sp_join(gid)) else sm)
     return dict(game=gid, draw_id=draw_id, draw_date=date,
                 numbers=json.dumps(main), special=special,
-                sum_main=sm, sum_all=sa)
+                sum_main=sm, sum_all=sa,
+                drawn=json.dumps(list(drawn)) if drawn else None)
 
 
 # ─────────────── 理論分布（用來檢驗開獎是否公正）───────────────
@@ -854,6 +926,12 @@ def theory(g, scope):
 def connect():
     con = sqlite3.connect(DB)
     con.executescript(SCHEMA)
+    # 落球序是 2026-12 才加的欄位，舊資料庫要補上。
+    # 用 ALTER 而不是重建：裡面有十年的資料，重建等於全部重抓。
+    cols = {r[1] for r in con.execute("PRAGMA table_info(draws)")}
+    if "drawn" not in cols:
+        con.execute("ALTER TABLE draws ADD COLUMN drawn TEXT")
+        con.commit()
     return con
 
 
@@ -936,6 +1014,178 @@ def drop_runs(rows):
     return out
 
 
+def drawn_ok(numbers, drawn):
+    """落球序排序之後必須跟大小順序一模一樣，否則不收。
+
+    這是唯一能檢查落球序真假的方法：開出順序沒有別的規則可以對，
+    但它一定是同一組號碼。錯一顆、多一顆、少一顆都擋得下來。
+    """
+    try:
+        a = json.loads(numbers) if isinstance(numbers, str) else list(numbers)
+        b = json.loads(drawn) if isinstance(drawn, str) else list(drawn)
+    except Exception:
+        return False
+    return bool(b) and len(a) == len(b) and sorted(a) == sorted(b)
+
+
+# 這次執行裡連不上的來源，後面的彩種就不再試。
+# 雲端每 15 分鐘跑一次：官方 API 若擋海外 IP，每個彩種都重試會多拖好幾分鐘。
+_DRAWN_DOWN = set()
+
+
+def drawn_from_official(gid, g, months=2):
+    """台彩官方 API 的開出順序 → {日期: (落球序, 特別號)}。輕量版，連不上就放棄。"""
+    if "官方" in _DRAWN_DOWN:
+        return {}
+    today = dt.date.today()
+    out = {}
+    for k in range(months):
+        y, m = today.year, today.month - k
+        while m <= 0:
+            m += 12
+            y -= 1
+        url = (f"https://api.taiwanlottery.com/TLCAPIWeB/Lottery/{g['ep']}"
+               f"?month={y}-{m:02d}&pageNum=1&pageSize=50")
+        try:
+            j = hjson(url, retries=1, timeout=20)
+        except Exception as e:
+            print(f"      落球序：官方 API 連不上（{str(e)[:60]}），這次略過")
+            _DRAWN_DOWN.add("官方")
+            return out
+        arr = next((v for v in (j.get("content") or {}).values()
+                    if isinstance(v, list)), [])
+        for it in arr:
+            ap = it.get("drawNumberAppear") or []
+            if len(ap) < g["n_main"]:
+                continue
+            sp = ap[g["n_main"]] if (g.get("has_special") and len(ap) > g["n_main"]) else None
+            out[str(it.get("lotteryDate", ""))[:10]] = (list(ap[:g["n_main"]]), sp)
+    return out
+
+
+def drawn_from_cp(gid, g):
+    """彩世界的開出順序 → {日期: (落球序, 特別號)}。"""
+    if "彩世界" in _DRAWN_DOWN or gid not in CP_PATH:
+        return {}
+    try:
+        txt = strip_tags(http(f"https://hy.988cp.net/history?g={CP_PATH[gid]}",
+                              retries=1, timeout=25))
+    except Exception as e:
+        print(f"      落球序：彩世界連不上（{str(e)[:60]}），這次略過")
+        _DRAWN_DOWN.add("彩世界")
+        return {}
+    return {r["draw_date"]: (json.loads(r["drawn"]), r["special"])
+            for r in parse_988(txt, gid, g) if r.get("drawn")}
+
+
+def fill_drawn(con, gid, sources):
+    """把落球序補進資料庫裡已經有的開獎。
+
+    sources 依優先順序排列：[(名稱, {日期: (落球序, 特別號)}, 是否權威), ...]
+    權威來源（台彩官方）可以覆寫既有的值，其他來源只補空的。
+    兩個來源對同一天說法不同時記成衝突——彩世界不是官方，要能看得到它有沒有出錯。
+    回傳 dict(補上, 修正, 衝突, 衝突明細)。
+    """
+    have = {day: (nums, sp, dr) for day, nums, sp, dr in con.execute(
+        "SELECT draw_date, numbers, special, drawn FROM draws WHERE game=?", (gid,))}
+    pick, conflicts = {}, []
+    for name, mp, auth in sources:
+        for day, (dr, sp) in mp.items():
+            if day not in have:
+                continue
+            nums, dbsp, _ = have[day]
+            if not drawn_ok(nums, dr):
+                continue
+            if sp is not None and dbsp is not None and sp != dbsp:
+                continue                    # 特別號都對不上，整筆不可信
+            js = json.dumps(list(dr))
+            if day in pick:
+                if pick[day][0] != js:
+                    conflicts.append(f"{day} {pick[day][1]}{pick[day][0]} / {name}{js}")
+                continue
+            pick[day] = (js, name, auth)
+    filled = changed = 0
+    for day, (js, name, auth) in pick.items():
+        cur = have[day][2]
+        if cur == js:
+            continue
+        if cur is None:
+            filled += 1
+        elif auth:
+            changed += 1
+        else:
+            continue                        # 非權威來源不蓋掉已有的值
+        con.execute("UPDATE draws SET drawn=? WHERE game=? AND draw_date=?",
+                    (js, gid, day))
+    return dict(filled=filled, changed=changed, conflict=len(conflicts),
+                conflicts=conflicts[:10])
+
+
+def enrich_drawn(con, gid, g):
+    """每次更新之後補落球序。只有「最近 7 天還有缺」時才去抓，
+
+    平常大多數時候什麼都不抓——雲端每 15 分鐘跑一次，沒有理由每次都去敲
+    官方 API（一天會多出近 600 次請求）。開獎之後 pilio 那份先進來、沒有落球序，
+    接下來幾次更新才會去補，補齊了就停。
+    超過 7 天還補不到的（例如六合彩四月以前）就是真的沒有，不再浪費請求。
+    """
+    since = (dt.date.today() - dt.timedelta(days=7)).isoformat()
+    miss = con.execute(
+        "SELECT COUNT(*) FROM draws WHERE game=? AND drawn IS NULL AND draw_date>=?",
+        (gid, since)).fetchone()[0]
+    if not miss:
+        return None
+    sources = []
+    if g.get("src") == "taiwan":
+        sources.append(("官方", drawn_from_official(gid, g), True))
+    sources.append(("彩世界", drawn_from_cp(gid, g), False))
+    res = fill_drawn(con, gid, sources)
+    con.commit()
+    left = con.execute(
+        "SELECT COUNT(*) FROM draws WHERE game=? AND drawn IS NULL AND draw_date>=?",
+        (gid, since)).fetchone()[0]
+    print(f"      落球序：最近 7 天缺 {miss} 期，補上 {res['filled']} 期"
+          + (f"，還缺 {left} 期" if left else "")
+          + (f"　⚠ 兩個來源不一致 {res['conflict']} 期" if res["conflict"] else ""))
+    return res
+
+
+def backfill_drawn(con, years=10):
+    """一次補齊歷史落球序（--drawn-backfill）。
+
+    台彩三款逐月打官方 API；六合彩只有彩世界的 100 期。
+    兩邊重疊的日期會互相比對，衝突的數字印出來——這是彩世界可信度的證據。
+    """
+    global RECENT
+    keep = RECENT
+    RECENT = False
+    try:
+        for gid in DRAWN_GAMES:
+            g = GAMES[gid]
+            print(f"  ● {g['name']}")
+            sources = []
+            if g.get("src") == "taiwan":
+                rows = fetch_taiwan(gid, g, years)
+                mp = {r["draw_date"]: (json.loads(r["drawn"]), r["special"])
+                      for r in rows if r.get("drawn")}
+                print(f"      官方 API {len(mp):,} 期有開出順序")
+                sources.append(("官方", mp, True))
+            cp = drawn_from_cp(gid, g)
+            print(f"      彩世界 {len(cp):,} 期")
+            sources.append(("彩世界", cp, False))
+            res = fill_drawn(con, gid, sources)
+            con.commit()
+            n, have = con.execute(
+                "SELECT COUNT(*), SUM(drawn IS NOT NULL) FROM draws WHERE game=?",
+                (gid,)).fetchone()
+            print(f"      補上 {res['filled']:,}、修正 {res['changed']}、"
+                  f"兩來源衝突 {res['conflict']}　→ 有落球序 {have or 0:,} / {n:,} 期")
+            for c in res["conflicts"]:
+                print(f"        ⚠ {c}")
+    finally:
+        RECENT = keep
+
+
 def upsert(con, rows):
     """寫入開獎資料，並且防止不同來源的期別編號互相打架。
 
@@ -963,6 +1213,7 @@ def upsert(con, rows):
         id_owner[(g, did)] = day
         day_id[(g, day)] = did
 
+    batch = list(rows)
     seen, safe = set(), []
     for r in reversed(rows):                      # 同一批有重複時以最後一筆為準
         key = (r["game"], r["draw_date"])
@@ -975,10 +1226,33 @@ def upsert(con, rows):
         safe.append(r)
     rows = list(reversed(safe))
 
-    cols = ["game", "draw_id", "draw_date", "numbers", "special", "sum_main", "sum_all"]
+    # 落球序：INSERT OR REPLACE 會整列覆蓋，而 pilio／樂透王那份沒有落球序。
+    # 不處理的話，每 15 分鐘一次的更新就會把補好的落球序洗掉一次。
+    # 所以先收集「資料庫已經有的」與「同一批其他來源帶來的」，
+    # 本筆沒有時就沿用——但一樣要通過驗證，號碼對不上的不沿用。
+    known = {}
+    for g_, day, dr in con.execute(
+            f"SELECT game, draw_date, drawn FROM draws "
+            f"WHERE game IN ({qs}) AND drawn IS NOT NULL", tuple(games)):
+        known[(g_, day)] = dr
+    for r in batch:
+        if r.get("drawn") and drawn_ok(r["numbers"], r["drawn"]):
+            known[(r["game"], r["draw_date"])] = r["drawn"]
+    fixed = []
+    for r in rows:
+        d = r.get("drawn")
+        if not (d and drawn_ok(r["numbers"], d)):
+            d = known.get((r["game"], r["draw_date"]))
+            if d and not drawn_ok(r["numbers"], d):
+                d = None
+        fixed.append(dict(r, drawn=d))
+    rows = fixed
+
+    cols = ["game", "draw_id", "draw_date", "numbers", "special", "sum_main",
+            "sum_all", "drawn"]
     con.executemany(
         f"INSERT OR REPLACE INTO draws ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
-        [[r[c] for c in cols] for r in rows])
+        [[r.get(c) for c in cols] for r in rows])
     return len(rows)
 
 
@@ -1007,7 +1281,7 @@ def build_html(con, force=False):
     payload = {}
     for gid, g in GAMES.items():
         rows = con.execute(
-            "SELECT draw_id,draw_date,numbers,special,sum_main,sum_all "
+            "SELECT draw_id,draw_date,numbers,special,sum_main,sum_all,drawn "
             "FROM draws WHERE game=? ORDER BY draw_date, draw_id", (gid,)).fetchall()
         if not rows:
             continue
@@ -1024,8 +1298,11 @@ def build_html(con, force=False):
             sp_join=bool(g.get("sp_join", True)),
             sp_name=g.get("sp_name", "特別號"),
             sp_pool=g.get("sp_pool"),
+            drawn=bool(g.get("drawn")), ball=g.get("ball"),
             charts=[list(c) for c in g["charts"]], th=th,
-            rows=[[r[0], r[1], json.loads(r[2]), r[3], r[4], r[5]] for r in rows],
+            # 第 7 欄是落球序（開出順序），沒有的期別是 null
+            rows=[[r[0], r[1], json.loads(r[2]), r[3], r[4], r[5],
+                   json.loads(r[6]) if r[6] else None] for r in rows],
         )
     if len(payload) < prev_n and not force:
         print("\n" + "!" * 62)
@@ -1067,7 +1344,12 @@ def build_html(con, force=False):
                           "latest_date": v["rows"][-1][1],
                           "latest_numbers": v["rows"][-1][2],
                           "special": v["rows"][-1][3],
-                          "count": len(v["rows"])}
+                          "count": len(v["rows"]),
+                          # 落球序覆蓋：有幾期、最新一期有沒有——補不上時從外面看得到
+                          **({"drawn_count": sum(1 for r in v["rows"] if r[6]),
+                              "drawn_latest": next((r[1] for r in reversed(v["rows"])
+                                                    if r[6]), None)}
+                             if GAMES[gid].get("drawn") else {})}
                     for gid, v in payload.items()}}
     if FETCH_REPORT:
         st["fetch"] = FETCH_REPORT
@@ -1396,14 +1678,15 @@ body{background:var(--bg);
  font-family:"Noto Sans TC","Microsoft JhengHei",-apple-system,"Segoe UI",sans-serif;
  font-variant-numeric:tabular-nums}
 .wrap{max-width:1320px;padding:0 0 60px;border-radius:0;box-shadow:none;background:transparent}
-header{margin:0 -24px 0;padding:18px 26px 16px;border:0;
+/* 標頭與分頁列不可以用負邊距：.wrap 的內距在上面已改成 0，負邊距會凸出視窗，整頁變成可以左右晃 */
+header{margin:0;padding:18px 26px 16px;border:0;
  background:linear-gradient(120deg,#0f1526 0%,#182034 55%,#1b2440 100%);
  display:flex;align-items:center;gap:12px}
 .logo{display:flex;line-height:0}
 h1{color:#fff;font-size:20px;letter-spacing:.5px}
 header .tag{background:rgba(91,140,255,.18);color:#a9c4ff;border:1px solid rgba(91,140,255,.35);
  font-size:12.5px;padding:3px 11px;border-radius:999px}
-.tabs{margin:0 -24px;padding:0 22px;background:#182034;border:0;gap:2px;
+.tabs{margin:0;padding:0 22px;background:#182034;border:0;gap:2px;
  overflow-x:auto;white-space:nowrap;display:flex}
 .tab{font-size:15px;font-weight:700;padding:11px 18px;border:0;border-radius:0;
  background:transparent;box-shadow:none}
@@ -1437,12 +1720,50 @@ thead th{background:#f7f9fc;color:#475569;font-weight:600}
 .cballs{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .gaprow .bf{background:linear-gradient(90deg,var(--accent),var(--accent2))}
 @media (max-width:760px){
-  header{margin:0 -12px;padding:14px 14px 12px}
+  header{margin:0;padding:14px 14px 12px}
   h1{font-size:17px}
-  .tabs{margin:0 -12px;padding:0 10px}
+  .tabs{margin:0;padding:0 10px}
   .tab{font-size:14px;padding:10px 13px}
   .bar{margin:0 -12px 12px;padding:9px 12px}
   .wrap>*:not(header):not(.tabs):not(.bar){margin-left:0;margin-right:0}
+}
+/* ── 落球路子：每顆球一列細條當總覽，點一列才展開完整大路 ── */
+.drop{border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-top:10px;background:#fff}
+.dbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#f4f3f0;
+ border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dbar .rule{font-size:11.5px;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid #ccccd4;border-radius:7px;overflow:hidden}
+.seg button{font:inherit;font-size:12.5px;padding:4px 13px;border:0;background:#fff;
+ color:var(--mute);cursor:pointer}
+.seg button+button{border-left:1px solid #ccccd4}
+.seg button.on{background:var(--ink);color:#fff;font-weight:700}
+.drow{display:flex;align-items:center;gap:9px;padding:7px 12px;cursor:pointer;
+ border-bottom:1px solid #eff0f2;user-select:none;-webkit-tap-highlight-color:transparent}
+.drow:hover{background:#fafaf8}
+.drow.open{background:#f4f3f0;border-bottom-color:var(--line)}
+.drow .pos{flex:0 0 44px;font-size:13px;font-weight:700}
+.drow .dnow{flex:0 0 54px;font-size:12.5px;white-space:nowrap;border-radius:5px;padding:1px 4px}
+.drow .dnow b{margin-right:2px}
+.drow .dnow.long{background:#fdf0d5;font-weight:700}
+.dots{flex:1;min-width:0;display:flex;gap:2px;justify-content:flex-end;overflow:hidden;
+ padding:3px 3px 3px 0;-webkit-mask-image:linear-gradient(to right,transparent,#000 28px);
+ mask-image:linear-gradient(to right,transparent,#000 28px)}
+.pgap{display:none;font-style:normal}
+.dots i{flex:0 0 17px;height:17px;border-radius:3px;color:#fff;font-size:10px;font-weight:700;
+ font-style:normal;display:flex;align-items:center;justify-content:center}
+.dots i.b{background:var(--blue)}.dots i.r{background:var(--red)}.dots i.g{background:var(--green)}
+.dots i:last-child{outline:2px solid #111;outline-offset:1px}
+body.hollow .dots i{background:transparent;border:2px solid;border-radius:50%}
+body.hollow .dots i.b{color:var(--blue)}body.hollow .dots i.r{color:var(--red)}
+body.hollow .dots i.g{color:var(--green)}
+.drow .car{flex:0 0 10px;color:var(--mute);font-size:15px;line-height:1;transition:transform .15s}
+.drow.open .car{transform:rotate(90deg)}
+.ddet .road{border:0;border-radius:0;margin:0;border-bottom:1px solid var(--line)}
+@media (max-width:760px){
+  .drow{gap:7px;padding:7px 9px}
+  .drow .pos{flex-basis:40px;font-size:12.5px}
+  .dots i{flex-basis:15px;height:15px;font-size:9px}
+  .side .pct .pgap{display:inline-block;width:1em}
 }
 </style></head><body><div class="wrap">
 
@@ -1587,6 +1908,94 @@ function streakOf(s){
   return {raw:last,n};
 }
 
+/* ── 落球路子 ─────────────────────────────────────────────
+   依「開出順序」看每一顆球自己的大小／單雙：第 1 球是最先開出的那顆。
+   總覽每顆球一列細條（最新在右），點一列才展開那顆球的完整大路，
+   一次只開一列；大小／單雙一起切換。狀態記在瀏覽器裡，下次打開照舊。*/
+let DR={mode:"bs",open:null}, ROWS=[];
+try{ const v=JSON.parse(localStorage.getItem("落球路子")||"null");
+     if(v&&(v.mode==="bs"||v.mode==="oe")) DR={mode:v.mode,open:v.open??null}; }catch(e){}
+function saveDR(){ try{ localStorage.setItem("落球路子",JSON.stringify(DR)); }catch(e){} }
+
+function dropPos(G){
+  const ps=[...Array(G.n_main).keys()].map(i=>({k:i,name:`第${i+1}球`}));
+  if(G.has_special&&G.sp_join!==false) ps.push({k:"sp",name:"特"});
+  return ps;
+}
+function dropSeq(G,rows,k,mode){
+  const R=G.ball, nm=k==="sp"?"特別號":`第${k+1}球`, out=[];
+  rows.forEach(r=>{
+    if(!r[6]) return;
+    const v=k==="sp"?r[3]:r[6][k];
+    if(v===null||v===undefined) return;
+    let raw,blue,tie=false;
+    if(mode==="bs"){
+      if(R.tie!==null&&v===R.tie){raw="T";blue=false;tie=true;}
+      else if(v<=R.lo){raw="S";blue=true;}
+      else{raw="B";blue=false;}
+    }else{
+      if(R.oe_tie!==null&&v===R.oe_tie){raw="T";blue=false;tie=true;}
+      else{raw=(v%2===1)?"O":"E";blue=(raw==="E");}
+    }
+    const seq=r[6].map(x=>ballTxt(G,x)).join(" ")
+      +(r[3]!==null&&G.sp_join!==false?" + "+ballTxt(G,r[3]):"");
+    out.push({raw,blue,tie,v,tip:`${r[1]}　${nm} ${ballTxt(G,v)}\n開出順序：${seq}`});
+  });
+  return out;
+}
+function dropRule(G,mode){
+  const R=G.ball;
+  if(mode==="bs") return `小 1-${R.lo}　大 ${R.hi}-${R.tie!==null?R.tie-1:G.pool}`
+    +(R.tie!==null?`　${R.tie} 和`:"");
+  return R.oe_tie!==null?`${R.oe_tie} 和`:"";
+}
+function dropRoad(G,s,p,mode){
+  const cnt=k=>s.filter(x=>x.raw===k).length, N=s.length||1;
+  const a=mode==="bs"?["B","S"]:["O","E"], T=cnt("T");
+  const A=cnt(a[0]), B=cnt(a[1]), la=L[LANG][a[0]], lb=L[LANG][a[1]];
+  return `<div class="road"><div class="side"><div class="ttl">${p.name}　${mode==="bs"?"大小":"單雙"}</div>
+    <div class="cnt"><span class="c-r">${la}</span><span class="c-r">${A}</span></div>
+    <div class="cnt"><span class="c-b">${lb}</span><span class="c-b">${B}</span></div>`
+    +(T?`<div class="cnt"><span class="c-g">和</span><span class="c-g">${T}</span></div>`:"")
+    +`<div class="pct">${la} ${pct(A/N)}　${lb} ${pct(B/N)}${T?"<br><i class=\"pgap\"></i>和 "+pct(T/N):""}</div></div>
+    <div class="grid-scroll"><div class="grid" id="dgrid"></div></div></div>`;
+}
+function paintDrop(){
+  const G=DATA[CUR], box=$("dropbox");
+  if(!box) return;
+  const rows=ROWS.filter(r=>r[6]), mode=DR.mode;
+  let h=`<div class="dbar"><span class="seg">`
+    +`<button data-m="bs" class="${mode==="bs"?"on":""}">大小</button>`
+    +`<button data-m="oe" class="${mode==="oe"?"on":""}">單雙</button></span>`
+    +`<span class="rule">${dropRule(G,mode)}</span><span style="flex:1"></span>`
+    +`<span class="rule">${rows.length.toLocaleString()} 期</span></div>`;
+  let openSeq=null;
+  dropPos(G).forEach(p=>{
+    const s=dropSeq(G,rows,p.k,mode);
+    if(!s.length) return;
+    const st=streakOf(s), open=DR.open===p.k;
+    const c=(st.raw==="S"||st.raw==="E")?"b":"r";
+    h+=`<div class="drow${open?" open":""}" data-k="${p.k}">`
+      +`<span class="pos">${p.name}</span>`
+      +`<span class="dnow${st.n>=5?" long":""}"><b class="c-${c}">${L[LANG][st.raw]||"—"}</b>連${st.n}</span>`
+      +`<span class="dots">${s.slice(-40).map(x=>`<i class="${clsOf(x)}" title="${x.tip}">${L[LANG][x.raw]}</i>`).join("")}</span>`
+      +`<span class="car">›</span></div>`;
+    if(open){ h+=`<div class="ddet">${dropRoad(G,s,p,mode)}</div>`; openSeq=s; }
+  });
+  box.innerHTML=h;
+  box.querySelectorAll(".seg button").forEach(b=>b.onclick=e=>{
+    e.stopPropagation(); DR.mode=b.dataset.m; saveDR(); paintDrop(); });
+  box.querySelectorAll(".drow").forEach(d=>d.onclick=()=>{
+    const k=d.dataset.k==="sp"?"sp":+d.dataset.k;
+    DR.open=(DR.open===k)?null:k; saveDR(); paintDrop(); });
+  const g=$("dgrid");
+  if(g&&openSeq){
+    draw(g,openSeq);
+    const sc=g.parentElement, go=()=>{sc.scrollLeft=sc.scrollWidth;};
+    go(); requestAnimationFrame(go); setTimeout(go,120);
+  }
+}
+
 function render(){
   const G=DATA[CUR];
   let rows=G.rows.slice();
@@ -1656,7 +2065,7 @@ function render(){
       side=`<div class="cnt"><span class="c-r">大</span><span class="c-r">${B}</span></div>
         <div class="cnt"><span class="c-b">小</span><span class="c-b">${S}</span></div>`
         +(t.tie!==null?`<div class="cnt"><span class="c-g">和</span><span class="c-g">${T}</span></div>`:"")
-        +`<div class="pct">大 ${pct(B/N)}　小 ${pct(S/N)}${t.tie!==null?"<br>和 "+pct(T/N):""}</div>`;
+        +`<div class="pct">大 ${pct(B/N)}　小 ${pct(S/N)}${t.tie!==null?"<br><i class=\"pgap\"></i>和 "+pct(T/N):""}</div>`;
     }else{
       const O=cnt("O"),E=cnt("E");
       side=`<div class="cnt"><span class="c-r">單</span><span class="c-r">${O}</span></div>
@@ -1678,6 +2087,8 @@ function render(){
     <span><i class="sw" style="background:var(--green)"></i><b>綠</b> = 和（不中斷連莊）</span>
     <span>同結果往下，換結果換欄，滿 6 格往右拖尾（<b>↳</b>）</span>
     <span>共 ${rows.length.toLocaleString()} 期</span></div>`;
+
+  if(G.drawn&&G.ball) H+=`<h2>落球路子</h2><div class="drop" id="dropbox"></div>`;
 
   // 號碼查詢（只有三星彩、四星彩需要：它們是「數字組合」而不是選號）
   if(G.kind==="digit"){
@@ -1741,6 +2152,7 @@ function render(){
   G.charts.forEach(([title,scope,mode],ci)=>{
     draw(document.getElementById("g"+ci), seqOf(G,rows,scope,mode));
   });
+  ROWS=rows; paintDrop();
   scrollToEnd();
   $("hdr").textContent=DATA[CUR].name;
 }
@@ -2664,6 +3076,8 @@ def main():
                     help="只抓最近兩個月，供每日自動更新使用（快很多）")
     ap.add_argument("--out", default=None,
                     help="指定產生的網頁檔名，例如 --out index.html")
+    ap.add_argument("--drawn-backfill", action="store_true",
+                    help="一次補齊歷史落球序（台彩官方 API 逐月抓，六合彩用彩世界）")
     ap.add_argument("--force-html", action="store_true",
                     help="即使彩種數量減少也強制重新產生網頁")
     a = ap.parse_args()
@@ -2687,6 +3101,10 @@ def main():
 
     if a.stats:
         stats(con); con.close(); return
+
+    if a.drawn_backfill:
+        backfill_drawn(con, a.years)
+        con.close(); return
 
     if a.html:
         stats(con); build_html(con, a.force_html); con.close(); return
@@ -2776,6 +3194,12 @@ def main():
             continue
         rows = [r for r in rows if r["draw_date"]]
         upsert(con, rows); con.commit()
+        if g.get("drawn"):
+            try:
+                enrich_drawn(con, gid, g)
+            except Exception as e:
+                # 落球序是附加資料，補不到不算這個彩種更新失敗
+                print(f"      落球序補齊失敗（不影響開獎資料）：{e}")
         after = con.execute(
             "SELECT MAX(draw_date), COUNT(*) FROM draws WHERE game=?", (gid,)).fetchone()
         added = after[1] - before[1]
