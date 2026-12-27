@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-12-27 20:16:02",
+ "built_at_taipei": "2026-12-27 20:25:53",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -13,7 +13,9 @@
     34
    ],
    "special": null,
-   "count": 3266
+   "count": 3264,
+   "drawn_count": 3264,
+   "drawn_latest": "2026-12-26"
   },
   "ca_f5": {
    "name": "加州天天樂",
@@ -40,7 +42,9 @@
     43
    ],
    "special": 37,
-   "count": 1183
+   "count": 1181,
+   "drawn_count": 1181,
+   "drawn_latest": "2026-12-25"
   },
   "tw638": {
    "name": "台灣威力彩",
@@ -54,7 +58,9 @@
     24
    ],
    "special": 1,
-   "count": 1081
+   "count": 1077,
+   "drawn_count": 1077,
+   "drawn_latest": "2026-12-24"
   },
   "hk6": {
    "name": "香港六合彩",
@@ -68,7 +74,9 @@
     46
    ],
    "special": 39,
-   "count": 1349
+   "count": 1349,
+   "drawn_count": 100,
+   "drawn_latest": "2026-12-24"
   },
   "tw3d": {
    "name": "台灣三星彩",
@@ -79,7 +87,7 @@
     6
    ],
    "special": null,
-   "count": 3266
+   "count": 3264
   },
   "tw4d": {
    "name": "台灣四星彩",
@@ -91,14 +99,14 @@
     2
    ],
    "special": null,
-   "count": 3266
+   "count": 3264
   }
  },
  "fetch": {
   "tw539": {
    "ok": true,
    "error": null,
-   "fetched": 333,
+   "fetched": 46,
    "added": 0,
    "latest": "2026-12-26",
    "source_latest": "2026-12-26"
@@ -114,7 +122,7 @@
   "tw649": {
    "ok": true,
    "error": null,
-   "fetched": 142,
+   "fetched": 46,
    "added": 0,
    "latest": "2026-12-25",
    "source_latest": "2026-12-25"
@@ -122,7 +130,7 @@
   "tw638": {
    "ok": true,
    "error": null,
-   "fetched": 142,
+   "fetched": 46,
    "added": 0,
    "latest": "2026-12-24",
    "source_latest": "2026-12-24"
@@ -130,7 +138,7 @@
   "hk6": {
    "ok": true,
    "error": null,
-   "fetched": 148,
+   "fetched": 17,
    "added": 0,
    "latest": "2026-12-24",
    "source_latest": "2026-12-24"
@@ -138,7 +146,7 @@
   "tw3d": {
    "ok": true,
    "error": null,
-   "fetched": 333,
+   "fetched": 46,
    "added": 0,
    "latest": "2026-12-26",
    "source_latest": "2026-12-26"
@@ -146,7 +154,7 @@
   "tw4d": {
    "ok": true,
    "error": null,
-   "fetched": 333,
+   "fetched": 46,
    "added": 0,
    "latest": "2026-12-26",
    "source_latest": "2026-12-26"
