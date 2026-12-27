@@ -1144,8 +1144,13 @@ def enrich_drawn(con, gid, g):
     left = con.execute(
         "SELECT COUNT(*) FROM draws WHERE game=? AND drawn IS NULL AND draw_date>=?",
         (gid, since)).fetchone()[0]
+    # 每個來源拿到幾期、最新到哪天。沒有這個就分不出「來源還沒登」和
+    # 「雲端被擋、拿到一頁空的」——兩種都只會顯示「補上 0 期」。
+    got = "、".join(f"{n} {len(m)} 期" + (f"到 {max(m)[5:]}" if m else "")
+                   for n, m, _ in sources)
     print(f"      落球序：最近 7 天缺 {miss} 期，補上 {res['filled']} 期"
           + (f"，還缺 {left} 期" if left else "")
+          + f"（{got}）"
           + (f"　⚠ 兩個來源不一致 {res['conflict']} 期" if res["conflict"] else ""))
     return res
 
