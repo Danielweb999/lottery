@@ -1,19 +1,19 @@
 {
- "built_at_taipei": "2026-12-28 20:16:23",
+ "built_at_taipei": "2026-12-28 20:37:00",
  "built_by": "雲端",
  "games": {
   "tw539": {
    "name": "台灣今彩539",
-   "latest_date": "2026-12-26",
+   "latest_date": "2026-12-28",
    "latest_numbers": [
-    7,
-    25,
-    27,
-    30,
-    34
+    4,
+    10,
+    22,
+    24,
+    38
    ],
    "special": null,
-   "count": 3264,
+   "count": 3265,
    "drawn_count": 3264,
    "drawn_latest": "2026-12-26"
   },
@@ -107,9 +107,9 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 0,
-   "latest": "2026-12-26",
-   "source_latest": "2026-12-26"
+   "added": 1,
+   "latest": "2026-12-28",
+   "source_latest": "2026-12-28"
   },
   "ca_f5": {
    "ok": true,
