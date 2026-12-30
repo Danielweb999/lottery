@@ -1,19 +1,19 @@
 {
- "built_at_taipei": "2026-12-30 20:31:14",
+ "built_at_taipei": "2026-12-30 20:46:03",
  "built_by": "雲端",
  "games": {
   "tw539": {
    "name": "台灣今彩539",
-   "latest_date": "2026-12-29",
+   "latest_date": "2026-12-30",
    "latest_numbers": [
-    10,
-    11,
-    14,
-    16,
-    27
+    12,
+    17,
+    21,
+    23,
+    26
    ],
    "special": null,
-   "count": 3266,
+   "count": 3267,
    "drawn_count": 3266,
    "drawn_latest": "2026-12-29"
   },
@@ -80,26 +80,26 @@
   },
   "tw3d": {
    "name": "台灣三星彩",
-   "latest_date": "2026-12-29",
+   "latest_date": "2026-12-30",
    "latest_numbers": [
-    1,
-    0,
-    8
+    5,
+    7,
+    5
    ],
    "special": null,
-   "count": 3266
+   "count": 3267
   },
   "tw4d": {
    "name": "台灣四星彩",
-   "latest_date": "2026-12-29",
+   "latest_date": "2026-12-30",
    "latest_numbers": [
-    0,
-    4,
+    6,
     1,
-    2
+    7,
+    9
    ],
    "special": null,
-   "count": 3266
+   "count": 3267
   }
  },
  "fetch": {
@@ -107,9 +107,9 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 0,
-   "latest": "2026-12-29",
-   "source_latest": "2026-12-29"
+   "added": 1,
+   "latest": "2026-12-30",
+   "source_latest": "2026-12-30"
   },
   "ca_f5": {
    "ok": true,
@@ -147,17 +147,17 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 0,
-   "latest": "2026-12-29",
-   "source_latest": "2026-12-29"
+   "added": 1,
+   "latest": "2026-12-30",
+   "source_latest": "2026-12-30"
   },
   "tw4d": {
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 0,
-   "latest": "2026-12-29",
-   "source_latest": "2026-12-29"
+   "added": 1,
+   "latest": "2026-12-30",
+   "source_latest": "2026-12-30"
   }
  }
 }
