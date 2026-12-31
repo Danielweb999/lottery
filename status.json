@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-12-31 20:46:07",
+ "built_at_taipei": "2026-12-31 21:01:25",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -48,17 +48,17 @@
   },
   "tw638": {
    "name": "台灣威力彩",
-   "latest_date": "2026-12-28",
+   "latest_date": "2026-12-31",
    "latest_numbers": [
-    6,
-    16,
-    19,
-    23,
-    28,
-    36
+    2,
+    21,
+    30,
+    32,
+    33,
+    34
    ],
-   "special": 5,
-   "count": 1078,
+   "special": 8,
+   "count": 1079,
    "drawn_count": 1078,
    "drawn_latest": "2026-12-28"
   },
@@ -107,7 +107,7 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 1,
+   "added": 0,
    "latest": "2026-12-31",
    "source_latest": "2026-12-31"
   },
@@ -131,9 +131,9 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 0,
-   "latest": "2026-12-28",
-   "source_latest": "2026-12-28"
+   "added": 1,
+   "latest": "2026-12-31",
+   "source_latest": "2026-12-31"
   },
   "hk6": {
    "ok": true,
@@ -147,7 +147,7 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 1,
+   "added": 0,
    "latest": "2026-12-31",
    "source_latest": "2026-12-31"
   },
@@ -155,7 +155,7 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 1,
+   "added": 0,
    "latest": "2026-12-31",
    "source_latest": "2026-12-31"
   }
