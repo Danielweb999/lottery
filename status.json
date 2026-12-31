@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2026-12-31 21:46:03",
+ "built_at_taipei": "2026-12-31 22:01:26",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -14,8 +14,8 @@
    ],
    "special": null,
    "count": 3268,
-   "drawn_count": 3267,
-   "drawn_latest": "2026-12-30"
+   "drawn_count": 3268,
+   "drawn_latest": "2026-12-31"
   },
   "ca_f5": {
    "name": "加州天天樂",
@@ -59,8 +59,8 @@
    ],
    "special": 8,
    "count": 1079,
-   "drawn_count": 1078,
-   "drawn_latest": "2026-12-28"
+   "drawn_count": 1079,
+   "drawn_latest": "2026-12-31"
   },
   "hk6": {
    "name": "香港六合彩",
