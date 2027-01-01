@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2027-01-01 20:46:27",
+ "built_at_taipei": "2027-01-01 21:01:39",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -32,17 +32,17 @@
   },
   "tw649": {
    "name": "台灣大樂透",
-   "latest_date": "2026-12-29",
+   "latest_date": "2027-01-01",
    "latest_numbers": [
-    6,
-    11,
-    14,
-    37,
-    47,
+    4,
+    19,
+    34,
+    36,
+    42,
     48
    ],
-   "special": 4,
-   "count": 1182,
+   "special": 23,
+   "count": 1183,
    "drawn_count": 1182,
    "drawn_latest": "2026-12-29"
   },
@@ -107,7 +107,7 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 1,
+   "added": 0,
    "latest": "2027-01-01",
    "source_latest": "2027-01-01"
   },
@@ -123,9 +123,9 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 0,
-   "latest": "2026-12-29",
-   "source_latest": "2026-12-29"
+   "added": 1,
+   "latest": "2027-01-01",
+   "source_latest": "2027-01-01"
   },
   "tw638": {
    "ok": true,
@@ -147,7 +147,7 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 1,
+   "added": 0,
    "latest": "2027-01-01",
    "source_latest": "2027-01-01"
   },
@@ -155,7 +155,7 @@
    "ok": true,
    "error": null,
    "fetched": 46,
-   "added": 1,
+   "added": 0,
    "latest": "2027-01-01",
    "source_latest": "2027-01-01"
   }
