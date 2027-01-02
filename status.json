@@ -1,5 +1,5 @@
 {
- "built_at_taipei": "2027-01-02 21:59:12",
+ "built_at_taipei": "2027-01-02 22:01:43",
  "built_by": "雲端",
  "games": {
   "tw539": {
@@ -14,8 +14,8 @@
    ],
    "special": null,
    "count": 3270,
-   "drawn_count": 3269,
-   "drawn_latest": "2027-01-01"
+   "drawn_count": 3270,
+   "drawn_latest": "2027-01-02"
   },
   "ca_f5": {
    "name": "加州天天樂",
@@ -139,7 +139,7 @@
    "ok": true,
    "error": null,
    "fetched": 16,
-   "added": 1,
+   "added": 0,
    "latest": "2027-01-02",
    "source_latest": "2027-01-02"
   },
